@@ -51,6 +51,7 @@ jobs:
         # 外しても IFD の実現以外にビルドは発生しない。
         run: |
           nix eval --json --file tests/darwin-input.nix
+          nix eval --json --file tests/home-manager-input.nix
           nix flake check --impure
 
   build-configs:
