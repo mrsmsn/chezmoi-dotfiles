@@ -46,7 +46,25 @@ nix-tree-hash: build
 # hash がずれて niri (Rust) がソースビルドに化け、(2) niri-flake が未追従の
 # nixpkgs 破壊的変更 (例: 2026-08 の libdisplay-info_0_2 alias 削除) で eval が
 # 落ちる。両者が一致している間だけ cache hit + eval 成功が成立する。
+# nix-darwin master が root nixpkgs より先行した場合は対応する release branch に揃える。
 nix-update *INPUTS:
+    #!/usr/bin/env bash
+    set -euo pipefail
+
     nix flake update {{INPUTS}} --flake ./nix
-    rev="$(nix flake metadata --json "github:numtide/llm-agents.nix/$(jq -r '.nodes[.nodes.root.inputs["llm-agents"]].locked.rev' nix/flake.lock)" | jq -r '.locks.nodes[.locks.nodes.root.inputs.nixpkgs].locked.rev')" && nix flake lock ./nix --override-input llm-agents/nixpkgs "github:NixOS/nixpkgs/${rev}"
-    rev="$(nix flake metadata --json "github:sodiboo/niri-flake/$(jq -r '.nodes[.nodes.root.inputs.niri].locked.rev' nix/flake.lock)" | jq -r '.locks.nodes[.locks.nodes.root.inputs.nixpkgs].locked.rev')" && nix flake lock ./nix --override-input nixpkgs "github:NixOS/nixpkgs/${rev}"
+    rev="$(nix flake metadata --json "github:numtide/llm-agents.nix/$(jq -r '.nodes[.nodes.root.inputs["llm-agents"]].locked.rev' nix/flake.lock)" | jq -r '.locks.nodes[.locks.nodes.root.inputs.nixpkgs].locked.rev')"
+    nix flake lock ./nix --override-input llm-agents/nixpkgs "github:NixOS/nixpkgs/${rev}"
+    rev="$(nix flake metadata --json "github:sodiboo/niri-flake/$(jq -r '.nodes[.nodes.root.inputs.niri].locked.rev' nix/flake.lock)" | jq -r '.locks.nodes[.locks.nodes.root.inputs.nixpkgs].locked.rev')"
+    nix flake lock ./nix --override-input nixpkgs "github:NixOS/nixpkgs/${rev}"
+
+    while true; do
+        ref="$(nix eval --impure --raw --expr '
+            let inputs = (builtins.getFlake (toString ./nix)).inputs;
+            in import ./nix/darwin-input.nix {
+                nixpkgsRelease = inputs.nixpkgs.lib.trivial.release;
+                darwinVersion = builtins.fromJSON (builtins.readFile "${inputs.nix-darwin}/version.json");
+            }
+        ')"
+        [ -n "${ref}" ] || break
+        nix flake lock ./nix --override-input nix-darwin "${ref}"
+    done

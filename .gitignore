@@ -1,5 +1,6 @@
 result
 result-*
+/.worktrees/
 .direnv/
 tmp/
 # マシン固有の zsh 設定 (誤って chezmoi add してもコミットさせない)
