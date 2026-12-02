@@ -12,6 +12,9 @@ accent = "{{ $c.herdr_accent }}"
 prompt_new_tab_name = false
 show_agent_labels_on_pane_borders = true
 
+[ui.sidebar.agents]
+rows = [["state_icon", "machine", "workspace", "tab"], ["agent"], ["terminal_title_stripped"]]
+
 # herdr デフォルトと一致するキーバインド (h/j/k/l ペイン移動・c 新タブなど) は設定しない。
 [keys]
 prefix = "ctrl+f"
